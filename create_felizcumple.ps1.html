@@ -1,0 +1,258 @@
+$project = "C:\Users\Administrador\Desktop\FelizCumple"
+$srcPhotos = "C:\Users\Administrador\Desktop\Nueva carpeta"
+$imagesDir = Join-Path $project "images"
+
+New-Item -ItemType Directory -Path $project -Force | Out-Null
+New-Item -ItemType Directory -Path $imagesDir -Force | Out-Null
+
+# Copiar fotos desde la carpeta original (jpg, jpeg, png)
+if (Test-Path $srcPhotos) {
+  Get-ChildItem -Path $srcPhotos -Include *.jpg,*.jpeg,*.png -File -ErrorAction SilentlyContinue | ForEach-Object {
+    Copy-Item -Path $_.FullName -Destination $imagesDir -Force
+  }
+}
+
+# Si no hay imágenes, crear 3 SVG de muestra
+$found = Get-ChildItem -Path $imagesDir -Include *.jpg,*.jpeg,*.png,*.svg -File -ErrorAction SilentlyContinue
+if (-not $found -or $found.Count -eq 0) {
+  $svg1 = @'
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="800">
+  <rect width="100%" height="100%" fill="#ffd6e0"/>
+  <text x="50%" y="50%" font-size="72" text-anchor="middle" fill="#ff416c" font-family="Arial">Foto 1</text>
+</svg>
+'@
+  $svg2 = @'
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="800">
+  <rect width="100%" height="100%" fill="#ffe9b5"/>
+  <text x="50%" y="50%" font-size="72" text-anchor="middle" fill="#ff8fab" font-family="Arial">Foto 2</text>
+</svg>
+'@
+  $svg3 = @'
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="800">
+  <rect width="100%" height="100%" fill="#ffd1ff"/>
+  <text x="50%" y="50%" font-size="72" text-anchor="middle" fill="#9b5cff" font-family="Arial">Foto 3</text>
+</svg>
+'@
+  $svg1 | Out-File -Encoding utf8 (Join-Path $imagesDir "photo1.svg")
+  $svg2 | Out-File -Encoding utf8 (Join-Path $imagesDir "photo2.svg")
+  $svg3 | Out-File -Encoding utf8 (Join-Path $imagesDir "photo3.svg")
+}
+
+# Crear manifest.json con la lista de imágenes
+$imgFiles = Get-ChildItem -Path $imagesDir -Include *.jpg,*.jpeg,*.png,*.svg -File | Select-Object -ExpandProperty Name
+$imgFiles | ConvertTo-Json | Out-File -Encoding utf8 (Join-Path $imagesDir "manifest.json")
+
+# index.html
+$index = @'
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Feliz Cumpleaños</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="bg">
+    <div id="hearts"></div>
+    <div class="card">
+      <h1 id="title">Feliz Cumpleaños, Amor</h1>
+      <p id="subtitle">Te amo</p>
+      <div class="slideshow">
+        <img id="slide" src="" alt="Foto" />
+      </div>
+      <p class="message" id="message">Eres mi persona favorita. ¡Que este día sea mágico!</p>
+      <div class="controls">
+        <button id="prev">◀</button>
+        <button id="play">▶ / Pausa</button>
+        <button id="next">▶</button>
+      </div>
+      <p class="small">Puedes añadir música: pon un archivo `music.mp3` en la carpeta y se reproducirá.</p>
+    </div>
+  </div>
+  <audio id="music" loop></audio>
+  <script src="script.js"></script>
+</body>
+</html>
+'@
+$index | Out-File -Encoding utf8 (Join-Path $project "index.html")
+
+# styles.css
+$css = @'
+*{box-sizing:border-box;margin:0;padding:0;font-family:Inter, system-ui, Arial, sans-serif}
+html,body{height:100%}
+body{
+  min-height:100vh;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  background: radial-gradient(ellipse at 20% 10%, #ffd6e0 0%, transparent 20%),
+              radial-gradient(ellipse at 80% 90%, #ffe9b5 0%, transparent 20%),
+              linear-gradient(135deg,#ff9a9e 0%,#fad0c4 50%,#ffd1ff 100%);
+  overflow:hidden;
+}
+.bg{position:relative;width:100%;height:100%}
+.card{
+  position:relative;
+  max-width:900px;
+  width:92%;
+  margin:40px auto;
+  padding:28px;
+  border-radius:16px;
+  background:rgba(255,255,255,0.9);
+  box-shadow:0 10px 30px rgba(0,0,0,0.12);
+  text-align:center;
+  z-index:2;
+}
+h1{font-size:3rem;color:#ff416c;letter-spacing:1px}
+#subtitle{color:#333;margin-bottom:14px;font-weight:600}
+.slideshow{width:100%;height:420px;max-height:60vh;border-radius:12px;overflow:hidden;margin:12px auto;background:linear-gradient(180deg,#fff,#ffeef6)}
+.slideshow img{width:100%;height:100%;object-fit:cover;display:block;opacity:0;transition:opacity 1s ease}
+.message{margin-top:12px;font-size:1.1rem;color:#444}
+.controls{display:flex;gap:10px;justify-content:center;margin-top:14px}
+.controls button{padding:8px 14px;border-radius:8px;border:none;background:#ff8fab;color:#fff;font-weight:600;cursor:pointer;box-shadow:0 6px 14px rgba(255,75,120,0.16)}
+.small{font-size:0.85rem;color:#666;margin-top:8px}
+
+/* floating hearts */
+#hearts{position:fixed;inset:0;pointer-events:none;z-index:1;overflow:hidden}
+.heart{
+  position:absolute;
+  width:18px;height:18px;
+  transform:rotate(-45deg);
+  background:linear-gradient(135deg,#ff6b81,#ffb4c6);
+  animation:float linear infinite;
+  opacity:0.9;
+  border-radius:3px;
+}
+.heart:before,.heart:after{
+  content:"";
+  position:absolute;
+  width:18px;height:18px;
+  background:inherit;border-radius:50%;
+}
+.heart:before{top:-9px;left:0}
+.heart:after{left:9px;top:0}
+
+@keyframes float{
+  0%{transform:translateY(0) rotate(-45deg);opacity:0}
+  10%{opacity:1}
+  100%{transform:translateY(-120vh) rotate(10deg);opacity:0}
+}
+'@
+$css | Out-File -Encoding utf8 (Join-Path $project "styles.css")
+
+# script.js (usa manifest.json para listar imágenes)
+$js = @'
+const titleEl = document.getElementById("title");
+const subtitleEl = document.getElementById("subtitle");
+const messageEl = document.getElementById("message");
+const slideEl = document.getElementById("slide");
+const musicEl = document.getElementById("music");
+
+const TITLE = "Feliz Cumpleaños, Amor";
+const SUBTITLE = "Te amo";
+const MESSAGE = "Que cada día a tu lado sea una aventura. Te adoro.";
+
+titleEl.textContent = TITLE;
+subtitleEl.textContent = SUBTITLE;
+messageEl.textContent = MESSAGE;
+
+let images = [];
+let idx = 0;
+let playing = true;
+let interval = null;
+
+fetch("images/manifest.json").then(r=>r.json()).then(list=>{
+  images = list.map(n => "images/" + n);
+  if (images.length === 0) {
+    slideEl.alt = "No hay imágenes en images/";
+    return;
+  }
+  show(0);
+  start();
+}).catch(err=>{
+  console.error(err);
+});
+
+function show(i){
+  if (!images || images.length === 0) return;
+  idx = ((i % images.length) + images.length) % images.length;
+  const url = images[idx];
+  const img = new Image();
+  img.onload = () => {
+    slideEl.src = url;
+    setTimeout(()=> slideEl.style.opacity = 1, 20);
+  };
+  img.onerror = ()=> {
+    slideEl.alt = "Imagen no encontrada: " + url;
+  };
+  slideEl.style.opacity = 0;
+  img.src = url;
+}
+
+function next(){ show(idx + 1); }
+function prev(){ show(idx - 1); }
+
+function start(){
+  stop();
+  interval = setInterval(next, 4000);
+  playing = true;
+  document.getElementById("play").textContent = "⏸";
+  if (musicEl.src) musicEl.play().catch(()=>{});
+}
+function stop(){
+  if (interval) clearInterval(interval);
+  interval = null;
+  playing = false;
+  document.getElementById("play").textContent = "▶";
+  if (!musicEl.paused) musicEl.pause();
+}
+
+document.getElementById("next").addEventListener("click", ()=>{ next(); if(playing) start(); });
+document.getElementById("prev").addEventListener("click", ()=>{ prev(); if(playing) start(); });
+document.getElementById("play").addEventListener("click", ()=>{ if(playing) stop(); else start(); });
+
+function makeHearts(n=24){
+  const container = document.getElementById("hearts");
+  for(let i=0;i<n;i++){
+    const h = document.createElement("div");
+    h.className = "heart";
+    const size = 8 + Math.random()*36;
+    h.style.width = size + "px";
+    h.style.height = size + "px";
+    h.style.left = (Math.random()*100) + "vw";
+    h.style.bottom = (-10 - Math.random()*10) + "vh";
+    h.style.animationDuration = (6 + Math.random()*8) + "s";
+    h.style.animationDelay = (Math.random()*4) + "s";
+    h.style.opacity = 0.8;
+    container.appendChild(h);
+  }
+}
+makeHearts(30);
+
+fetch("music.mp3", {method:"HEAD"}).then(r => {
+  if (r.ok) musicEl.src = "music.mp3";
+}).catch(()=>{});
+'@
+$js | Out-File -Encoding utf8 (Join-Path $project "script.js")
+
+# README
+$readme = @'
+Proyecto "FelizCumple" - Instrucciones rápidas
+
+1) Ejecutar este script (create_felizcumple.ps1).  
+2) Abrir terminal en C:\Users\Administrador\Desktop\FelizCumple y lanzar servidor:
+   python -m http.server 8000
+   o con npm:
+   npx http-server -p 8000
+
+3) Abrir http://localhost:8000 en el navegador.  
+4) Para compartir públicamente, instala localtunnel:
+   npm i -g localtunnel
+   lt --port 8000
+
+Puedes reemplazar las imágenes en la carpeta images por tus fotos; el script genera manifest.json automáticamente la primera vez.
+'@
+$readme | Out-File -Encoding utf8 (Join-Path $project "README.md")
+
+Write-Host "Proyecto creado en $project"
